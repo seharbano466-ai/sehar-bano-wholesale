@@ -224,6 +224,24 @@ body{overflow-x:hidden;background:#fbf8f4;perspective:1200px}
 .product-modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .product-modal-actions .btn{flex:1;min-width:140px;text-align:center}
 @media(max-width:650px){.product-modal{padding:10px;align-items:flex-start}.product-modal-panel{grid-template-columns:1fr;max-width:480px;max-height:94vh}.product-modal-image{min-height:0;padding:9px}.product-gallery-main{height:auto;max-height:42vh;aspect-ratio:4/3}.product-modal-content{padding:18px}.product-actions{grid-template-columns:1fr}.product-info p{min-height:0}}
+/* Mobile-safe product detail overlay: keep it outside transformed page sections. */
+html.product-detail-open{overflow:hidden!important}
+#productModal{position:fixed!important;inset:0!important;width:100vw;height:100dvh;min-height:100vh;z-index:2147483000!important;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;}
+#productModal .product-modal-panel{width:min(900px,100%);margin:auto;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+#productModal button,#productModal a{touch-action:manipulation;}
+@media(max-width:650px){
+ #productModal{padding:8px!important;align-items:flex-start!important;}
+ #productModal .product-modal-panel{display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:560px;max-height:calc(100dvh - 16px);margin:0 auto;overflow-x:hidden;}
+ #productModal .product-modal-image{width:100%;min-height:0;padding:8px;}
+ #productModal .product-gallery-main{width:100%;height:auto;max-height:none;aspect-ratio:4/5;}
+ #productModal .product-gallery-main img,#productModal .product-gallery-main video{max-height:58vh;object-fit:contain;}
+ #productModal .product-gallery-thumbs{max-width:100%;overflow-x:auto;scrollbar-width:thin;}
+ #productModal .product-modal-content{width:100%;padding:18px 16px 24px;align-self:start;}
+ #productModal .product-modal-actions{display:grid;grid-template-columns:1fr;}
+ #productModal .product-modal-actions .btn{width:100%;min-width:0;}
+ #productModal .product-modal-close{position:sticky;float:right;top:8px;margin:8px 8px -46px auto;}
+}
+
 
 
 .product-variant-list{display:grid;gap:10px;margin:12px 0 20px}
@@ -475,7 +493,7 @@ async function loadWholesaleProducts() {
           <div class="product-price">${price}</div>
           <p>${escapeHtml(description)}</p>
           <div class="product-actions">
-            <button class="btn btn-outline" type="button" data-product-details="${index}">View Details</button>
+            <button class="btn btn-outline" type="button" data-product-details="${index}" onclick="window.openProductDetails(Number(this.getAttribute('data-product-details'))); return false;">View Details</button>
             <button class="btn" type="button" data-product-enquiry="${index}">WhatsApp Enquiry</button>
           </div>
         </div>
@@ -548,9 +566,19 @@ function openProductDetails(index) {
     const message = `Assalam-o-Alaikum Sehar Bano Wholesale Team.\nI am interested in: ${product.title}\nSelected set/size: ${window.seharBanoSelectedVariant?.title || "Please confirm"}\nSelected price: ${window.seharBanoSelectedVariant ? formatVariantPrice(window.seharBanoSelectedVariant) : formatShopifyPrice(product)}\nRequired quantity: ${quantity}\nAvailable options: ${(window.seharBanoCurrentVariants || []).map(v => v.title).join(", ") || "Please confirm"}\nPlease share size guide, final wholesale quotation, MOQ, stock and delivery details.\nProduct link: ${getProductUrl(product)}`;
     window.open(whatsappLink(message), "_blank", "noopener");
   };
+  // The page uses perspective/3D transforms on body sections. Move the overlay
+  // to <html> so mobile browsers do not trap fixed positioning inside a 3D layer.
+  if (modal.parentElement !== document.documentElement) document.documentElement.appendChild(modal);
   modal.hidden = false;
+  modal.style.removeProperty("display");
   modal.style.display = "flex";
+  modal.setAttribute("data-open", "true");
+  document.documentElement.classList.add("product-detail-open");
   document.body.style.overflow = "hidden";
+  // Start the modal at its top on every open, including mobile Safari/Chrome.
+  modal.scrollTop = 0;
+  const panel = modal.querySelector(".product-modal-panel");
+  if (panel) panel.scrollTop = 0;
 }
 function showProductGalleryItem(index) {
   const items = window.seharBanoGalleryItems || [];
@@ -573,6 +601,8 @@ window.closeProductDetails = closeProductDetails;
 window.showProductGalleryItem = showProductGalleryItem;
 window.toggleProductSizeGuide = toggleProductSizeGuide;
 window.enquireProductByIndex = enquireProductByIndex;
+// Product detail buttons use a direct inline single-click action to avoid
+// competing capture/bubble handlers on touch browsers.
 document.addEventListener("click", function(event) {
   // Open the product details on the first single click anywhere on the card.
   // Keep enquiry/details buttons and links on their own actions.
@@ -580,13 +610,6 @@ document.addEventListener("click", function(event) {
   if (card && !event.target.closest("button,a,input,select,textarea")) {
     event.preventDefault();
     openProductDetails(Number(card.getAttribute("data-product-card")));
-    return;
-  }
-  const detailsButton = event.target.closest("[data-product-details]");
-  if (detailsButton) {
-    event.preventDefault();
-    const index = Number(detailsButton.getAttribute("data-product-details"));
-    openProductDetails(index);
     return;
   }
   const enquiryButton = event.target.closest("[data-product-enquiry]");
@@ -603,7 +626,8 @@ document.addEventListener("keydown", function(event) {
 });
 function closeProductDetails() {
   const modal = document.getElementById("productModal");
-  if (modal) { modal.hidden = true; modal.style.display = "none"; }
+  if (modal) { modal.hidden = true; modal.style.display = "none"; modal.removeAttribute("data-open"); }
+  document.documentElement.classList.remove("product-detail-open");
   document.body.style.overflow = "";
 }
 document.addEventListener("keydown", event => {
