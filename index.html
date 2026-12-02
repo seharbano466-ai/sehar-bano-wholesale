@@ -62,6 +62,7 @@ body{overflow-x:hidden;background:#fbf8f4;perspective:1200px}
 @keyframes fabricDrift{0%,100%{translate:0 0}50%{translate:0 -17px}}
 @keyframes orbitSpin{from{rotate:0deg}to{rotate:360deg}}
 @keyframes glowPulse{0%,100%{opacity:.55;scale:1}50%{opacity:.9;scale:1.12}}
+.currency-control{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.currency-control span{font-size:8px;letter-spacing:1.1px;color:var(--muted)}.currency-control select{appearance:none;border:1px solid var(--line);background:#fff;color:var(--wine);padding:9px 24px 9px 10px;font-size:11px;font-weight:700;cursor:pointer;border-radius:0}.currency-control:after{content:"⌄";margin-left:-24px;margin-right:8px;color:var(--wine);pointer-events:none;font-size:12px}.currency-note{display:block;margin-top:4px;font-size:9px;color:var(--muted);letter-spacing:.2px}.currency-rate-status{font-size:9px;color:var(--muted);margin-left:5px}@media(max-width:760px){.currency-control{gap:4px}.currency-control span{display:none}.currency-control select{padding:8px 20px 8px 7px;font-size:10px}.currency-control:after{margin-left:-20px;margin-right:5px}.nav-links{gap:9px}}
 @media(max-width:760px){.hero-art{min-height:440px}.hero-art:before{width:78%;left:11%;height:76%;top:12%}.fabric-back{width:66%;left:18%;height:68%}.fabric-front{width:45%;left:29%;height:58%}.scene-disc{width:78%;left:11%;bottom:12%}.orbit-one{width:88%;left:6%}.orbit-two{width:68%;left:16%}.scene-caption{right:28px;bottom:28px;font-size:7px}.hero-label{transform:translateZ(90px)}.hero-label strong{font-size:42px}.products{perspective:900px;gap:24px 12px}.product:before{inset:8px -4px -6px 4px}}
 @media(max-width:420px){.hero-art{min-height:390px}.hero-label strong{font-size:36px}.scene-caption{letter-spacing:2px}.product{transform:none!important}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
@@ -359,7 +360,11 @@ body{background:#fff;color:#24211f;font-family:Arial,Helvetica,sans-serif;perspe
 .contact .btn:hover{background:#c9b69d;border-color:#c9b69d}
 footer{background:#1f1d1b;padding:38px 20px}
 footer .brand{color:#fff}
-.whatsapp-float{border-radius:2px;box-shadow:0 5px 18px #0002;font-size:10px;letter-spacing:.3px}
+.whatsapp-float{left:20px;right:auto;bottom:20px;border-radius:2px;box-shadow:0 5px 18px #0002;font-size:10px;letter-spacing:.3px}
+.currency-float{position:fixed;right:20px;bottom:20px;z-index:26;display:flex;align-items:center;gap:8px;padding:11px 13px;background:#fff;color:#292522;border:1px solid #d8cfc3;box-shadow:0 5px 18px #0002;font-size:10px;letter-spacing:.5px}
+.currency-float span{font-size:9px;letter-spacing:1px;color:#77716b}
+.currency-float select{appearance:none;border:0;background:transparent;color:#292522;font:700 11px Arial,sans-serif;cursor:pointer;outline:none;padding:2px 3px}
+@media(max-width:760px){.whatsapp-float{left:12px;right:auto;bottom:12px;padding:12px 13px}.currency-float{right:12px;bottom:12px;padding:10px 9px;gap:4px}.currency-float span{display:none}.currency-float select{font-size:10px}}
 .reveal{transform:translateY(18px);transition:opacity .55s ease,transform .55s ease}
 .reveal.is-visible{transform:translateY(0)}
 @media(max-width:900px){.products{grid-template-columns:repeat(3,minmax(0,1fr))}.editorial-showcase{gap:30px}.editorial-gallery{min-height:400px}.editorial-photo-main{min-height:390px}}
@@ -413,9 +418,11 @@ footer .brand{color:#fff}
     <div class="nav-links">
       <a href="#collections">Collections</a>
       <a class="optional" href="#how-to-order">How to Order</a>
+      <label class="currency-control" aria-label="Choose display currency"><span>PRICE IN</span><select id="currencySelector"><option value="PKR">🇵🇰 PKR</option><option value="GBP">🇬🇧 GBP</option></select></label>
       <a href="#contact" class="btn">Contact Us</a>
     </div>
   </nav>
+  <div class="currency-note" id="currencyRateStatus" style="text-align:right;max-width:1320px;margin:0 auto;padding:0 28px 8px"></div>
 </div>
 <main>
   <section class="sb-showcase" aria-label="Sehar Bano banner slideshow">
@@ -469,6 +476,7 @@ footer .brand{color:#fff}
 </main>
 <footer><div class="brand">SEHAR BANO</div><p>WHOLESALE · PREMIUM PAKISTANI FASHION</p><p>Wholesale prices and availability are confirmed on enquiry.</p><p>© <span id="year"></span> Sehar Bano. All rights reserved.</p></footer>
 <a class="whatsapp-float" id="floatingWhatsApp" href="#contact">WhatsApp Wholesale</a>
+<label class="currency-float" aria-label="Change website currency"><span>PRICE IN</span><select id="floatingCurrencySelector" aria-label="Select currency"><option value="PKR">🇵🇰 PKR</option><option value="GBP">🇬🇧 GBP</option></select></label>
 
 <div class="product-modal" id="productModal" hidden style="display:none" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
   <div class="product-modal-panel">
@@ -502,25 +510,91 @@ function whatsappLink(message) {
   return "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message);
 }
 function enquireProduct(title, url) {
-  const message = "Assalam-o-Alaikum Sehar Bano Wholesale Team. I am interested in: " + title + ". Product link: " + url + ". Please share wholesale price, minimum order quantity, stock availability and shipping details.";
+  const product = (window.seharBanoProducts || []).find(item => item.title === title);
+  const price = product ? formatShopifyPrice(product) : "Please confirm";
+  const message = "Assalam-o-Alaikum Sehar Bano Wholesale Team. I am interested in: " + title + ". Displayed price (" + window.seharBanoCurrency + "): " + price + ". Product link: " + url + ". Please confirm wholesale price, minimum order quantity, stock availability and shipping details.";
   window.open(whatsappLink(message), "_blank", "noopener");
 }
 document.getElementById("mainWhatsApp").href = whatsappLink("Assalam-o-Alaikum Sehar Bano Wholesale Team. I am interested in wholesale purchasing. Please share current wholesale prices and minimum order quantities.");
 document.getElementById("floatingWhatsApp").href = whatsappLink("Assalam-o-Alaikum, I would like to enquire about Sehar Bano wholesale orders.");
 document.getElementById("year").textContent = new Date().getFullYear();
 
+// Shopify prices are the Pakistan base prices (PKR). UK display price is
+// converted at the latest available PKR/GBP rate, then increased by 10%.
+window.seharBanoCurrency = "PKR";
+window.seharBanoGbpPerPkr = null;
+window.seharBanoRateUpdatedAt = null;
+async function loadCurrencyRate() {
+  try {
+    const response = await fetch("https://open.er-api.com/v6/latest/PKR", {cache:"no-store"});
+    if (!response.ok) throw new Error("Exchange-rate service unavailable");
+    const data = await response.json();
+    const rate = Number(data?.rates?.GBP);
+    if (!Number.isFinite(rate) || rate <= 0) throw new Error("GBP exchange rate unavailable");
+    window.seharBanoGbpPerPkr = rate;
+    window.seharBanoRateUpdatedAt = data.time_last_update_utc || new Date().toISOString();
+    refreshDisplayedPrices();
+  } catch (error) {
+    console.warn("Could not load GBP exchange rate:", error);
+    if (window.seharBanoCurrency === "GBP") refreshDisplayedPrices();
+  }
+}
+function formatMoneyAmount(amount, sourceCurrency) {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return "Price on enquiry";
+  if (window.seharBanoCurrency === "GBP") {
+    if (sourceCurrency !== "PKR" || !window.seharBanoGbpPerPkr) return "GBP rate unavailable";
+    const gbp = value * window.seharBanoGbpPerPkr * 1.10;
+    return new Intl.NumberFormat("en-GB", {style:"currency", currency:"GBP", minimumFractionDigits:2, maximumFractionDigits:2}).format(gbp);
+  }
+  return new Intl.NumberFormat("en-PK", {style:"currency", currency:sourceCurrency || "PKR", maximumFractionDigits:0}).format(value);
+}
 function formatShopifyPrice(product) {
   const money = product?.priceRange?.minVariantPrice || product?.variants?.nodes?.[0]?.price;
   if (!money || money.amount == null || money.amount === "") return "Price on enquiry";
-  try { return new Intl.NumberFormat("en-PK", {style:"currency", currency:money.currencyCode || "PKR", maximumFractionDigits:0}).format(Number(money.amount)); }
-  catch (_) { return (money.currencyCode || "PKR") + " " + money.amount; }
+  return formatMoneyAmount(money.amount, money.currencyCode || "PKR");
 }
 function formatVariantPrice(variant) {
   const money = variant?.price;
   if (!money || money.amount == null || money.amount === "") return "Price on enquiry";
-  try { return new Intl.NumberFormat("en-PK", {style:"currency", currency:money.currencyCode || "PKR", maximumFractionDigits:0}).format(Number(money.amount)); }
-  catch (_) { return (money.currencyCode || "PKR") + " " + money.amount; }
+  return formatMoneyAmount(money.amount, money.currencyCode || "PKR");
 }
+function refreshDisplayedPrices() {
+  const products = window.seharBanoProducts || [];
+  products.forEach((product, index) => {
+    const card = document.querySelector(`[data-product-card="${index}"] .product-price`);
+    if (card) card.textContent = formatShopifyPrice(product);
+  });
+  document.querySelectorAll(".reel-card").forEach(card => {
+    const title = card.querySelector(".reel-info h3")?.textContent;
+    const product = products.find(item => item.title === title);
+    const price = card.querySelector(".reel-price");
+    if (product && price) price.textContent = formatShopifyPrice(product);
+  });
+  const modal = document.getElementById("productModal");
+  if (modal?.getAttribute("data-open") === "true") {
+    const title = document.getElementById("productModalTitle")?.textContent;
+    const product = products.find(item => item.title === title);
+    if (product) document.getElementById("productModalPrice").textContent = window.seharBanoSelectedVariant ? formatVariantPrice(window.seharBanoSelectedVariant) : formatShopifyPrice(product);
+    (window.seharBanoCurrentVariants || []).forEach((variant, index) => {
+      const price = document.querySelector(`[data-variant-index="${index}"] strong`);
+      if (price) price.textContent = formatVariantPrice(variant);
+    });
+  }
+  const note = document.getElementById("currencyRateStatus");
+  if (note) note.textContent = window.seharBanoCurrency === "GBP" ? (window.seharBanoGbpPerPkr ? "UK price includes +10%" : "GBP exchange rate unavailable") : "";
+}
+const currencySelector = document.getElementById("currencySelector");
+const floatingCurrencySelector = document.getElementById("floatingCurrencySelector");
+function setSelectedCurrency(value) {
+  window.seharBanoCurrency = value;
+  if (currencySelector) currencySelector.value = value;
+  if (floatingCurrencySelector) floatingCurrencySelector.value = value;
+  refreshDisplayedPrices();
+}
+if (currencySelector) currencySelector.addEventListener("change", event => setSelectedCurrency(event.target.value));
+if (floatingCurrencySelector) floatingCurrencySelector.addEventListener("change", event => setSelectedCurrency(event.target.value));
+loadCurrencyRate();
 function renderProductVideos(products) {
   const host = document.getElementById("reelGrid");
   if (!host) return;
